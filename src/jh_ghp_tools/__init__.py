@@ -18,6 +18,17 @@ from .gruppieren_nach_string import gruppieren_nach_string
 from .verlaufsschraffur_kurve_kurve import verlaufsschraffur_kurve_kurve
 from .punktschraffur import punktschraffur
 from .bake_objects_to_layers import bake_objects_to_layers
+from .cnc_gcode_aus_kurven import cnc_gcode_aus_kurven
+from .cnc_gcode_aus_kurven import cnc_gcode_header
+from .cnc_gcode_aus_kurven import cnc_gcode_speichern
+from .cnc_presets import cnc_preset
+from .cnc_presets import cnc_preset_namen
+from .cnc_presets import cnc_presets_neu_laden
+from .cnc_presets import cnc_standardwerte
+from .cnc_vorschau import cnc_bahnen
+from .cnc_vorschau import cnc_vorschau
+from .cnc_vorschau import cnc_vorschau_aus
+from .mapping_box_schieben import mapping_box_schieben
 
 __author__ = "Jonas Haldemann"
 __copyright__ = "2025, Jonas Haldemann"
@@ -45,5 +56,16 @@ __all__ = [
     "gruppieren_nach_string",
     "verlaufsschraffur_kurve_kurve",
     "punktschraffur",
-    "bake_objects_to_layers"
+    "bake_objects_to_layers",
+    "cnc_gcode_aus_kurven",
+    "cnc_gcode_header",
+    "cnc_gcode_speichern",
+    "cnc_preset",
+    "cnc_preset_namen",
+    "cnc_presets_neu_laden",
+    "cnc_standardwerte",
+    "cnc_bahnen",
+    "cnc_vorschau",
+    "cnc_vorschau_aus",
+    "mapping_box_schieben"
 ]
