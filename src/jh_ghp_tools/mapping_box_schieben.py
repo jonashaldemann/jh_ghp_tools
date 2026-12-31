@@ -7,17 +7,20 @@ Verwendung in einem Python-3-Script-Component (Rhino 8):
     import jh_ghp_tools as jh
 
     versatz, info = jh.mapping_box_schieben(
-        ids, vektor, bereich, seed, kanal, anwenden,
+        ids, vektor, bereich, anwenden,
         key=ghenv.Component.InstanceGuid,
     )
 
 Inputs (GH-Component):
     ids       Guid, List Access   referenzierte Rhino-Objekte
-    vektor    Vector3d            Richtung (Laenge egal)
-    bereich   float               +/- in Metern, z. B. 1.0; 0 = Ausgangslage
-    seed      int                 Zufalls-Startwert
-    kanal     int                 Mapping-Kanal (leer = 1)
-    anwenden  bool                Button oder Toggle
+    vektor    Vector3d, Item      Richtung (Laenge egal)
+    bereich   float, Item         +/- in Metern, z. B. 1.0; 0 = Ausgangslage
+    anwenden  bool, Item          Button oder Toggle
+    kanal     int, Item           Mapping-Kanal, optional (leer = 1)
+
+Die Zufallswerte werden bei jedem Anwenden neu gezogen. Gefaellt das
+Ergebnis nicht, «anwenden» aus- und wieder einschalten (bzw. den Button
+erneut druecken) - das wuerfelt neu.
 """
 
 import math
@@ -25,7 +28,6 @@ import random
 
 import Rhino
 import scriptcontext as sc
-from Rhino.Geometry import Interval
 from Rhino.Geometry import Plane
 from Rhino.Geometry import Point3d
 from Rhino.Geometry import Transform
@@ -44,14 +46,48 @@ def _unwrap(obj):
 
 
 def _read_box(tm):
-    """Liest (Ebene, dx, dy, dz, capped) oder None, wenn es kein Box Mapping ist."""
+    """
+    Liest (Ebene, dx, dy, dz, capped) oder None, wenn es kein Box Mapping ist.
+
+    In Rhino 8 (CPython) werden out-Parameter nicht uebergeben, sondern
+    kommen als Teil des Rueckgabe-Tupels zurueck. Je nach RhinoCommon-
+    Version ist "capped" dabei oder nicht.
+    """
     if tm is None:
         return None
-    # Platzhalter fuer die out-Parameter; ihre Anzahl bestimmt die Ueberladung
-    ok, plane, dx, dy, dz, capped = tm.TryGetMappingBox(
-        Plane.WorldXY, Interval(0, 1), Interval(0, 1), Interval(0, 1), False
-    )
-    return (plane, dx, dy, dz, capped) if ok else None
+
+    result = tm.TryGetMappingBox()
+    if not result[0]:
+        return None
+
+    plane, dx, dy, dz = result[1:5]
+    capped = result[5] if len(result) > 5 else True
+
+    return plane, dx, dy, dz, capped
+
+
+def _get_mapping(obj, channel):
+    """
+    Liefert (mapping, xform) eines Kanals.
+
+    RhinoCommon hat zwei Ueberladungen, GetTextureMapping(channel) und
+    GetTextureMapping(channel, out Transform). Welche davon gewaehlt wird,
+    haengt von der Rhino-Version ab, darum beide Rueckgabeformen abfangen.
+    """
+    result = obj.GetTextureMapping(channel)
+
+    if isinstance(result, tuple):
+        return result[0], result[1]
+
+    return result, Transform.Identity
+
+
+def _set_mapping(obj, channel, tm, xform):
+    """Setzt das Mapping, mit Objekt-Transform sofern die Ueberladung existiert."""
+    try:
+        return obj.SetTextureMapping(channel, tm, xform)
+    except TypeError:
+        return obj.SetTextureMapping(channel, tm)
 
 
 def _moved_plane(plane, x, y, z):
@@ -76,7 +112,7 @@ def _previous_offset(obj, key, origin):
 
 
 def _shift_mapping(doc, obj, channel, world_shift):
-    old, xform = obj.GetTextureMapping(channel, Transform.Identity)
+    old, xform = _get_mapping(obj, channel)
     box = _read_box(old)
     if box is None:
         return False
@@ -84,7 +120,7 @@ def _shift_mapping(doc, obj, channel, world_shift):
 
     # Wurde das Objekt seit dem Mapping bewegt oder gedreht, liegt das Mapping in
     # einem eigenen Koordinatensystem. Weltvektor dorthin umrechnen.
-    ok, inverse = xform.TryGetInverse(Transform.Identity)
+    ok, inverse = xform.TryGetInverse()
     if not ok:
         return False
     s = inverse * world_shift
@@ -106,11 +142,13 @@ def _shift_mapping(doc, obj, channel, world_shift):
     )
     doc.Objects.ModifyAttributes(obj.Id, attr, True)
     current = doc.Objects.FindId(obj.Id)
-    return current is not None and current.SetTextureMapping(channel, tm, xform) != 0
+    if current is None:
+        return False
+    return _set_mapping(current, channel, tm, xform) != 0
 
 
 def mapping_box_schieben(
-    ids, vektor, bereich=1.0, seed=0, kanal=1, anwenden=False, key=None
+    ids, vektor, bereich=1.0, anwenden=False, kanal=1, key=None
 ):
     """
     Verschiebt das Box Mapping der referenzierten Objekte zufaellig entlang
@@ -119,9 +157,10 @@ def mapping_box_schieben(
     ids       : Liste der Guids referenzierter Rhino-Objekte
     vektor    : Rhino.Geometry.Vector3d, Richtung (Laenge egal)
     bereich   : +/- Versatz in Metern, z. B. 1.0; 0 = Ausgangslage
-    seed      : Zufalls-Startwert
+    anwenden  : Erst bei True wird das Dokument tatsaechlich geaendert.
+                Jedes Anwenden zieht neue Zufallswerte; solange die
+                uebrigen Eingaben gleich bleiben, passiert nichts mehr.
     kanal     : Mapping-Kanal, Standard 1
-    anwenden  : Erst bei True wird das Dokument tatsaechlich geaendert
     key       : Eindeutiger Schluessel pro Komponente, am besten
                 ghenv.Component.InstanceGuid. Verhindert, dass sich
                 mehrere Komponenten denselben Merker teilen.
@@ -141,23 +180,26 @@ def mapping_box_schieben(
 
     bereich = _unwrap(bereich)
     rng = 1.0 if bereich is None else abs(float(bereich))
-    start = int(_unwrap(seed) or 0)
     channel = int(_unwrap(kanal) or 1)
 
-    # Der Zufallswert haengt an der Objekt-ID, nicht an der Listenreihenfolge.
-    offsets = [
-        random.Random("{}|{}".format(i, start)).uniform(-rng, rng) for i in objects
-    ]
-
-    # Merkt sich die zuletzt angewandten Eingaben (verhindert Neuberechnungs-Schleifen)
+    # Merkt sich Eingaben und Werte des letzten Anwendens. Verhindert, dass
+    # jede Neuberechnung der Komponente neu wuerfelt und das Mapping erneut
+    # verschiebt.
     memo = "{}_{}".format(USER_KEY, key if key is not None else "default")
+    letzte = sc.sticky.get(memo)
+
     if not _unwrap(anwenden):
+        # Merker loeschen, damit das naechste Anwenden wieder neu wuerfelt.
+        # Die zuletzt angewandten Werte bleiben als Ausgabe stehen.
         sc.sticky.pop(memo, None)
-        return offsets, "Bereit. «anwenden» auf True setzen."
-    state = (tuple(str(i) for i in objects), d, rng, start, channel)
-    if sc.sticky.get(memo) == state:
-        return offsets, "Aktuell, keine Aenderung noetig."
-    sc.sticky[memo] = state
+        return (letzte[1] if letzte else []), "Bereit. «anwenden» auf True setzen."
+
+    state = (tuple(str(i) for i in objects), d, rng, channel)
+    if letzte is not None and letzte[0] == state:
+        return letzte[1], "Aktuell, keine Aenderung noetig."
+
+    offsets = [random.uniform(-rng, rng) for _ in objects]
+    sc.sticky[memo] = (state, offsets)
 
     doc = Rhino.RhinoDoc.ActiveDoc
     to_model = Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Meters, doc.ModelUnitSystem)
