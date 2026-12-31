@@ -44,6 +44,7 @@ optional-dependencies = { dev = { file = "requirements-dev.txt" } }
 where = ["src"]
 
 [tool.setuptools.package-data]
+jh_ghp_tools = ["data/*.json"]
 
 # ============================================================================
 # Release

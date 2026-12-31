@@ -1,0 +1,45 @@
+{
+  "_quelle": "Schnittdaten Holz - Portalfraese VK Technik / MillStep PA1260 (Fablab Zuerich), Stand 2026-11-08. Erfahrungswerte, keine Herstellerangaben.",
+  "_annahmen": "Schaftfraeser flach, 2 Schneiden (z=2), Vollnutschnitt. Bei Einschneider (z=1) Vorschub halbieren. Beim Schlichten mit Teileingriff f_xy ca. +20-30%.",
+  "_werte": "f_xy = Vf Start. zustellung = ap, unteres Ende des Bereichs. f_z = Eintauchen Z, unteres Ende des Bereichs. Erster Lauf mit Vorschub-Override ca. 70%, dann steigern.",
+  "_maschine": "Arbeitsbereich 1130 x 650 mm, max. 24000 U/min, Steuerung cncGraF Pro (DIN 66025).",
+
+  "standard": {
+    "z_sicher": 10.0,
+    "tiefe": 3.0,
+    "zustellung": 1.0,
+    "f_xy": 1500,
+    "f_z": 300,
+    "drehzahl": 18000,
+    "tol": 0.01
+  },
+
+  "presets": {
+    "3mm Nadelholz": { "f_xy": 1760, "f_z": 300, "drehzahl": 22000, "zustellung": 1.0 },
+    "3mm Hartholz":  { "f_xy": 1200, "f_z": 250, "drehzahl": 20000, "zustellung": 0.75 },
+    "6mm Nadelholz": { "f_xy": 2880, "f_z": 600, "drehzahl": 18000, "zustellung": 3.0 },
+    "6mm Hartholz":  { "f_xy": 1920, "f_z": 500, "drehzahl": 16000, "zustellung": 2.0 }
+  },
+
+  "bereiche": {
+    "_hinweis": "Nur zur Dokumentation, wird vom Code nicht gelesen. Beim Steigern Drehzahl und Vorschub gemeinsam anpassen, damit die Spanstaerke fz konstant bleibt.",
+    "3mm Nadelholz": { "drehzahl": [20000, 24000], "fz": [0.04, 0.06], "f_xy": [1600, 2880], "zustellung": [1.0, 1.5], "f_z": [300, 500] },
+    "3mm Hartholz":  { "drehzahl": [18000, 22000], "fz": [0.03, 0.05], "f_xy": [1080, 2200], "zustellung": [0.75, 1.0], "f_z": [250, 400] },
+    "6mm Nadelholz": { "drehzahl": [16000, 20000], "fz": [0.08, 0.12], "f_xy": [2560, 4800], "zustellung": [3.0, 3.0], "f_z": [600, 900] },
+    "6mm Hartholz":  { "drehzahl": [15000, 18000], "fz": [0.06, 0.10], "f_xy": [1800, 3600], "zustellung": [2.0, 2.0], "f_z": [500, 700] }
+  },
+
+  "aliases": {
+    "eiche": "Hartholz",
+    "buche": "Hartholz",
+    "esche": "Hartholz",
+    "ahorn": "Hartholz",
+    "nussbaum": "Hartholz",
+    "kirschbaum": "Hartholz",
+    "fichte": "Nadelholz",
+    "tanne": "Nadelholz",
+    "kiefer": "Nadelholz",
+    "foehre": "Nadelholz",
+    "laerche": "Nadelholz"
+  }
+}
